@@ -1,0 +1,24 @@
+{
+  "name": "cong-trinh-3d",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "node test/e2e.mjs && node test/pb.mjs"
+  },
+  "dependencies": {
+    "@noble/hashes": "^2.5.1",
+    "sql.js": "^1.17.0",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@types/sql.js": "^1.16.1",
+    "@types/three": "^0.188.0",
+    "playwright": "^1.66.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
+  }
+}

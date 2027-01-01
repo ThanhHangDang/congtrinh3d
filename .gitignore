@@ -1,0 +1,45 @@
+# Thư viện (cài lại bằng: npm ci)
+node_modules/
+
+# Kết quả build (tạo lại bằng: npm run build)
+dist/
+dist-ssr/
+.vite/
+*.tsbuildinfo
+
+# Dữ liệu công trình: gửi riêng, không đưa lên git
+*.db
+*.db1
+*.db-journal
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+*.dwg
+*.dxf
+*.bak
+*.pdf
+*.xls
+*.xlsx
+
+# Biến môi trường, mật khẩu
+.env
+.env.*
+!.env.example
+*.local
+
+# Ảnh và báo cáo khi chạy test
+test-results/
+playwright-report/
+coverage/
+
+# Log
+*.log
+
+# Hệ điều hành, trình soạn thảo
+.DS_Store
+Thumbs.db
+Desktop.ini
+.idea/
+.vscode/*
+!.vscode/extensions.json

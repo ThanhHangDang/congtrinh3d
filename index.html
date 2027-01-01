@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tiến độ cấu kiện 3D</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path d='M2 14V5h3v9M7 14V2h3v12M12 14V7h2v7' stroke='%231c4e6b' stroke-width='2' fill='none'/></svg>">
+</head>
+<body>
+<header>
+  <div class="title"><strong id="project">Tiến độ cấu kiện 3D</strong><span id="fileInfo"></span></div>
+  <div class="actions">
+    <button id="btnOpen">Mở file db</button>
+    <button id="btnAdmin" hidden>Quản trị</button>
+    <button id="btnExport" class="primary" hidden>Xuất file db</button>
+  </div>
+  <input type="file" id="file" accept=".db,.sqlite,.sqlite3" hidden>
+</header>
+<main>
+  <aside id="left" hidden>
+    <section><h2>Trạng thái</h2><div id="stats"></div></section>
+    <section><h2>Loại cấu kiện</h2><div id="fType" class="checks"></div></section>
+    <section><h2>Tầng</h2><select id="fLevel"></select></section>
+    <section><h2>Khu vực</h2><select id="fZone"></select></section>
+    <section><h2>Tìm mã</h2><input id="fText" type="search" placeholder="VD: C4.1 hoặc T3-BB1"></section>
+    <section class="opts">
+      <label><input type="checkbox" id="oGhost"> Làm mờ phần chưa sản xuất</label>
+      <button id="btnSelAll" hidden>Chọn tất cả đang hiện</button>
+      <button id="btnReset">Bỏ lọc</button>
+    </section>
+  </aside>
+  <div id="view">
+    <canvas id="canvas"></canvas>
+    <div id="viewBtns"><button data-v="iso">3D</button><button data-v="top">Mặt bằng</button><button data-v="front">Mặt đứng</button></div>
+    <div id="tip" hidden></div>
+    <div id="drop"><div><h1>Mở file công trình</h1><p>Kéo thả file <b>.db</b> vào đây hoặc bấm nút bên dưới. File được đọc ngay trên máy bạn, không gửi đi đâu.</p><button id="btnOpen2" class="primary">Chọn file db</button><div id="restore"></div></div></div>
+  </div>
+  <aside id="right" hidden></aside>
+</main>
+<dialog id="dlg"></dialog>
+<div id="toast" role="status" hidden></div>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>
