@@ -13,6 +13,7 @@ const FIELD: Record<string, string> = { code: 'Mã', section: 'Tiết diện', l
 let store: Store | null = null, scene: Scene3D, admin = false, dirty = false, day = today(), draftKey = ''
 const sel = new Set<string>(), byId = new Map<string, El>(), kinds = new Set<Kind>(['column', 'beam', 'slab']), statuses = new Set<Status>(ORDER)
 let visible = new Set<string>()
+const hiddenLv = new Set<string>(), levelsOf = new Map<string, string[]>() // tang dang an; cac tang cua tung cau kien
 const st = (e: El) => statusOf(e, store!.cure, day)
 
 let toastT = 0
@@ -24,7 +25,8 @@ async function open(data: Uint8Array, name: string, draft = '') {
   let s: Store
   try { s = await Store.open(data, name) } catch (e) { toast((e as Error).message); return }
   store?.close(); store = s; admin = false; dirty = !!draft; draftKey = draft || s.house; day = today(); sel.clear(); byId.clear(); for (const e of s.els) byId.set(e.id, e)
-  $<HTMLSelectElement>('fLevel').innerHTML = '<option value="">Tất cả các tầng</option>' + s.levels.filter(l => l.ord > 0).map(l => `<option value="${esc(l.id)}">${esc(l.name)}${l.name.startsWith('Cao') ? '' : ` (+${(l.elevation / 1000).toFixed(3)})`}</option>`).join('')
+  $('fLevel').innerHTML = s.levels.filter(l => l.ord > 0).sort((a, b) => b.ord - a.ord).map(l => `<div class="lv"><label><input type="checkbox" data-l="${esc(l.id)}"> ${esc(l.name)}${l.name.startsWith('Cao') ? '' : ` <small>+${(l.elevation / 1000).toFixed(3)}</small>`}</label><button data-only="${esc(l.id)}" aria-label="Chỉ hiện ${esc(l.name)}">Chỉ tầng này</button></div>`).join('')
+  levelsOf.clear(); for (const e of s.els) levelsOf.set(e.id, findLevels(e, s))
   $('fZone').innerHTML = '<option value="">Tất cả</option>' + zones(s).map(([z, t]) => `<option value="${z}">${esc(t)}</option>`).join('')
   $('toast').hidden = true; $('drop').hidden = true; $('left').hidden = false; $('btnAdmin').hidden = false
   resetFilter(); scene.load(s.els, s.grids, s.levels); refresh(); scene.view('iso')
@@ -40,12 +42,14 @@ function zones(s: Store): [number, string][] {
 }
 function resetFilter() {
   for (const k of Object.keys(KIND) as Kind[]) kinds.add(k); for (const s of ORDER) statuses.add(s)
-  for (const i of ['fLevel', 'fZone', 'fText']) $<HTMLInputElement>(i).value = ''
+  hiddenLv.clear(); for (const i of ['fZone', 'fText']) $<HTMLInputElement>(i).value = ''
 }
-function onLevel(e: El, id: string) {
-  if (e.type !== 'column') return e.level === id
-  const ls = store!.levels, l = ls.find(x => x.id === id)!, below = ls.find(x => x.ord === l.ord - 1)
-  return e.z0 < l.elevation - 500 && e.z1 > (below?.elevation ?? -1e9) + 500 // cot nam trong khoang tang ngay duoi san nay
+/** Cac tang ma cau kien thuoc ve; cot cao nhieu tang thuoc moi tang no di qua */
+function findLevels(e: El, s: Store): string[] {
+  const ls = s.levels.filter(l => l.ord > 0), own = ls.some(l => l.id === e.level) ? e.level : ls.reduce((a, l) => l.ord < a.ord ? l : a).id
+  if (e.type !== 'column') return [own]
+  const r = ls.filter(l => e.z0 < l.elevation - 500 && e.z1 > (s.levels.find(x => x.ord === l.ord - 1)?.elevation ?? -1e9) + 500).map(l => l.id) // cot nam trong khoang tang ngay duoi san nay
+  return r.length ? r : [own]
 }
 /** Tim theo ma; khong khop giua chung chu cai (tim C1.1 khong ra HC1.1) */
 function match(s: string, q: string) {
@@ -54,14 +58,15 @@ function match(s: string, q: string) {
 }
 function refresh() {
   if (!store) return
-  const lv = $<HTMLSelectElement>('fLevel').value, zone = $<HTMLSelectElement>('fZone').value, q = $<HTMLInputElement>('fText').value.trim().toLowerCase()
-  const base = store.els.filter(e => kinds.has(e.type) && (!lv || onLevel(e, lv)) && (!zone || e.zone === +zone) && (!q || match(`${e.id} ${e.code} ${e.old_code ?? ''}`.toLowerCase(), q)))
+  const zone = $<HTMLSelectElement>('fZone').value, q = $<HTMLInputElement>('fText').value.trim().toLowerCase()
+  const base = store.els.filter(e => kinds.has(e.type) && levelsOf.get(e.id)!.some(l => !hiddenLv.has(l)) && (!zone || e.zone === +zone) && (!q || match(`${e.id} ${e.code} ${e.old_code ?? ''}`.toLowerCase(), q)))
   const agg = Object.fromEntries(ORDER.map(s => [s, { n: 0, kg: 0 }])) as Record<Status, { n: number; kg: number }>
   visible = new Set()
   for (const e of base) { const s = st(e); agg[s].n++; agg[s].kg += e.weight; if (statuses.has(s)) visible.add(e.id) }
   for (const id of [...sel]) if (!visible.has(id)) sel.delete(id)
   $('stats').innerHTML = ORDER.map(s => `<label><input type="checkbox" data-s="${s}" ${statuses.has(s) ? 'checked' : ''}><span class="dot" style="background:${STATUS[s].color}"></span><span>${STATUS[s].name}</span><span class="n" id="n-${s}">${n0(agg[s].n)}</span><small>${tons(agg[s].kg)}</small></label>`).join('')
   $('fType').innerHTML = (Object.keys(KIND) as Kind[]).map(k => `<label><input type="checkbox" data-k="${k}" ${kinds.has(k) ? 'checked' : ''}> ${KIND[k]}</label>`).join('')
+  for (const c of $('fLevel').querySelectorAll<HTMLInputElement>('input')) c.checked = !hiddenLv.has(c.dataset.l!)
   $('project').textContent = store.meta.project || 'Công trình'
   const ex = store.meta.exported_at
   $('fileInfo').textContent = `${store.name} · ${ex ? 'xuất lúc ' + new Date(ex).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' }) : 'file gốc từ bản vẽ, chưa cập nhật tiến độ'}${dirty ? ' · có thay đổi chưa xuất' : ''}`
@@ -178,7 +183,11 @@ function init() {
   $('btnAdmin').onclick = toggleAdmin; $('btnExport').onclick = exportDb
   $('stats').onchange = e => { const t = e.target as HTMLInputElement, s = t.dataset.s as Status; t.checked ? statuses.add(s) : statuses.delete(s); refresh() }
   $('fType').onchange = e => { const t = e.target as HTMLInputElement, k = t.dataset.k as Kind; t.checked ? kinds.add(k) : kinds.delete(k); refresh() }
-  $('fLevel').onchange = $('fZone').onchange = () => refresh(); let qT = 0; $('fText').oninput = () => { clearTimeout(qT); qT = window.setTimeout(refresh, 150) }
+  $('fLevel').onchange = e => { const t = e.target as HTMLInputElement, l = t.dataset.l!; t.checked ? hiddenLv.delete(l) : hiddenLv.add(l); refresh() }
+  const setLevels = (on: (id: string) => boolean) => { for (const l of store!.levels) on(l.id) ? hiddenLv.delete(l.id) : hiddenLv.add(l.id); refresh() }
+  $('fLevel').onclick = e => { const o = (e.target as HTMLElement).dataset.only; if (o) setLevels(l => l === o) }
+  $('lvAll').onclick = () => setLevels(() => true); $('lvNone').onclick = () => setLevels(() => false)
+  $('fZone').onchange = () => refresh(); let qT = 0; $('fText').oninput = () => { clearTimeout(qT); qT = window.setTimeout(refresh, 150) }
   $('oGhost').onchange = e => { scene.ghost = (e.target as HTMLInputElement).checked; refresh() }
   $('btnReset').onclick = () => { resetFilter(); refresh() }; $('btnSelAll').onclick = () => { for (const i of visible) sel.add(i); refresh() }
   $('viewBtns').onclick = e => { const v = (e.target as HTMLElement).dataset.v; if (v) scene.view(v) }
